@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Giggy - イベント業界求人マッチング デモ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        brand: { 50:'#fff7ed', 100:'#ffedd5', 200:'#fed7aa', 300:'#fdba74', 400:'#fb923c', 500:'#f97316', 600:'#ea580c', 700:'#c2410c' },
+        navy: { 800:'#1e293b', 900:'#0f172a' },
+        surface: '#fafafa',
+      },
+      fontFamily: { sans: ['"Noto Sans JP"', 'system-ui', 'sans-serif'] }
+    }
+  }
+}
+</script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;800&display=swap');
+* { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+body { font-family: 'Noto Sans JP', system-ui, sans-serif; background: linear-gradient(160deg, #1e293b 0%, #334155 50%, #475569 100%); margin: 0; }
+.phone { width: 375px; height: 812px; background: #fafafa; border-radius: 44px; overflow: hidden; position: relative; box-shadow: 0 0 0 10px #111827, 0 0 0 12px #374151, 0 40px 80px rgba(0,0,0,0.5); }
+.phone::before { content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 150px; height: 28px; background: #111827; border-radius: 0 0 18px 18px; z-index: 100; }
+.screen { display: none; height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.screen.active { display: flex; flex-direction: column; }
+.screen-body { flex: 1; overflow-y: auto; padding-bottom: 90px; }
+.screen-body::-webkit-scrollbar { display: none; }
+.bottom-bar { position: absolute; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #f1f5f9; padding: 6px 0 28px; z-index: 90; }
+.tab { display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; transition: color 0.15s; color: #94a3b8; font-size: 10px; font-weight: 500; position: relative; }
+.tab.on { color: #f97316; }
+.tab .dot { position: absolute; top: -2px; right: 50%; transform: translateX(calc(50% + 10px)); width: 6px; height: 6px; background: #ef4444; border-radius: 50%; }
+.card { background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.03); border: 1px solid #f1f5f9; transition: transform 0.15s, box-shadow 0.15s; }
+.card:active { transform: scale(0.98); }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 500; white-space: nowrap; }
+.btn-primary { background: linear-gradient(135deg, #f97316, #ea580c); color: #fff; border: none; border-radius: 14px; padding: 14px; font-size: 15px; font-weight: 600; width: 100%; cursor: pointer; transition: opacity 0.15s; letter-spacing: 0.02em; }
+.btn-primary:active { opacity: 0.85; }
+.fade { animation: fadeUp 0.25s ease-out; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.img-placeholder { background: linear-gradient(135deg, #fed7aa 0%, #fdba74 50%, #fb923c 100%); display: flex; align-items: center; justify-content: center; }
+.stat-card { background: #fff; border-radius: 14px; padding: 14px; border: 1px solid #f1f5f9; }
+.avatar { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex-shrink: 0; }
+input, select, textarea { font-family: inherit; }
+.glass { background: rgba(255,255,255,0.15); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+/* Chat styles */
+.bubble-l { background: #f1f5f9; border-radius: 18px 18px 18px 4px; }
+.bubble-r-orange { background: #f97316; color: #fff; border-radius: 18px 18px 4px 18px; }
+.bubble-r-navy { background: #1e293b; color: #fff; border-radius: 18px 18px 4px 18px; }
+.chat-input { position: absolute; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #f1f5f9; padding: 10px 16px 32px; display: flex; gap: 8px; align-items: center; z-index: 90; }
+.chat-body { flex: 1; overflow-y: auto; padding-bottom: 80px; }
+.chat-body::-webkit-scrollbar { display: none; }
+.date-sep { display: flex; align-items: center; gap: 12px; margin: 16px 0; }
+.date-sep::before, .date-sep::after { content: ''; flex: 1; height: 1px; background: #e2e8f0; }
+.date-sep span { font-size: 11px; color: #94a3b8; white-space: nowrap; }
+</style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-6 gap-8">
+
+<!-- Page Header -->
+<div class="text-center max-w-2xl">
+  <div class="inline-flex items-center gap-2 bg-white/10 rounded-full px-4 py-2 mb-4">
+    <div class="w-8 h-8 bg-gradient-to-br from-orange-400 to-orange-600 rounded-lg flex items-center justify-center">
+      <i class="fas fa-bolt text-white text-sm"></i>
+    </div>
+    <span class="text-white font-bold text-lg tracking-tight">Giggy</span>
+  </div>
+  <h1 class="text-white text-2xl font-bold mb-2">イベント業界向け求人マッチング</h1>
+  <p class="text-slate-400 text-sm mb-5">インタラクティブデモ - 画面をタップして操作できます</p>
+  <div class="flex justify-center gap-2 flex-wrap">
+    <button onclick="switchRole('js')" id="role-js" class="role-btn px-5 py-2 rounded-full text-sm font-semibold transition-all bg-orange-500 text-white shadow-lg shadow-orange-500/30">
+      <i class="fas fa-user mr-1.5"></i>求職者
+    </button>
+    <button onclick="switchRole('co')" id="role-co" class="role-btn px-5 py-2 rounded-full text-sm font-semibold transition-all bg-white/10 text-white hover:bg-white/20">
+      <i class="fas fa-building mr-1.5"></i>企業
+    </button>
+    <button onclick="switchRole('ad')" id="role-ad" class="role-btn px-5 py-2 rounded-full text-sm font-semibold transition-all bg-white/10 text-white hover:bg-white/20">
+      <i class="fas fa-shield-halved mr-1.5"></i>管理者
+    </button>
+  </div>
+</div>
+
+<!-- Phone -->
+<div class="phone" id="device">
+
+<!-- ============================= -->
+<!-- 求職者: ホーム                  -->
+<!-- ============================= -->
+<div class="screen active" id="js-home">
+  <div style="background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); padding: 48px 20px 24px; color:#fff;">
+    <div class="flex items-center justify-between mb-5">
+      <div>
+        <p class="text-white/70 text-xs font-medium">おはようございます</p>
+        <p class="text-xl font-bold mt-0.5">田中 太郎 さん</p>
+      </div>
+      <button class="w-10 h-10 glass rounded-full flex items-center justify-center relative" onclick="go('js-notif')">
+        <i class="fas fa-bell text-white"></i>
+        <span class="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 rounded-full text-[9px] font-bold flex items-center justify-center border-2 border-orange-500">3</span>
+      </button>
+    </div>
+    <button class="w-full bg-white rounded-xl px-4 py-3 flex items-center gap-3 text-left" onclick="go('js-search')">
+      <i class="fas fa-search text-orange-400"></i>
+      <span class="text-slate-400 text-sm">職種・エリアで求人を検索</span>
+    </button>
+  </div>
+  <div class="screen-body">
+    <div class="px-5 pt-5 fade">
+      <!-- Quick Filters -->
+      <div class="flex gap-2 overflow-x-auto pb-3 -mx-5 px-5">
+        <span class="chip bg-orange-500 text-white cursor-pointer" onclick="go('js-search')"><i class="fas fa-fire text-[10px]"></i>急募</span>
+        <span class="chip bg-slate-100 text-slate-600 cursor-pointer" onclick="go('js-search')">今週末</span>
+        <span class="chip bg-slate-100 text-slate-600 cursor-pointer" onclick="go('js-search')">東京都</span>
+        <span class="chip bg-slate-100 text-slate-600 cursor-pointer" onclick="go('js-search')">設営</span>
+        <span class="chip bg-slate-100 text-slate-600 cursor-pointer" onclick="go('js-search')">MC</span>
+        <span class="chip bg-slate-100 text-slate-600 cursor-pointer" onclick="go('js-search')">高日給</span>
+      </div>
+
+      <div class="flex items-center justify-between mt-4 mb-3">
+        <h2 class="text-base font-bold text-slate-800">おすすめの求人</h2>
+        <button class="text-orange-500 text-xs font-semibold" onclick="go('js-search')">すべて見る →</button>
+      </div>
+
+      <!-- Job Card 1 -->
+      <div class="card mb-3 cursor-pointer" onclick="go('js-detail')">
+        <div class="img-placeholder h-36 relative">
+          <i class="fas fa-music text-white/40 text-4xl"></i>
+          <div class="absolute top-3 left-3"><span class="chip bg-red-500 text-white text-[10px] font-bold">急募 残3枠</span></div>
+          <button class="absolute top-3 right-3 w-8 h-8 bg-white/90 rounded-full flex items-center justify-center shadow" onclick="event.stopPropagation(); this.querySelector('i').classList.toggle('far'); this.querySelector('i').classList.toggle('fas'); this.querySelector('i').classList.toggle('text-red-500');">
+            <i class="far fa-heart text-slate-400 text-sm"></i>
+          </button>
+          <div class="absolute bottom-3 left-3 right-3 flex justify-between items-end">
+            <div class="bg-white/95 rounded-lg px-2.5 py-1 backdrop-blur">
+              <p class="text-orange-600 font-extrabold text-lg leading-none">¥12,000<span class="text-xs text-slate-500 font-normal">/日</span></p>
+            </div>
+          </div>
+        </div>
+        <div class="p-4">
+          <h3 class="font-bold text-slate-800 text-[15px] leading-snug">SUMMER SONIC 会場設営スタッフ</h3>
+          <p class="text-slate-500 text-xs mt-1">株式会社イベントプロ</p>
+          <div class="flex items-center gap-3 mt-3 text-xs text-slate-500">
+            <span><i class="fas fa-map-marker-alt text-orange-400 mr-1"></i>東京都</span>
+            <span><i class="far fa-calendar text-orange-400 mr-1"></i>3/15 〜 3/17</span>
+            <span><i class="fas fa-train text-orange-400 mr-1"></i>交通費あり</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Job Card 2 -->
+      <div class="card mb-3 cursor-pointer" onclick="go('js-detail')">
+        <div class="h-36 relative flex items-center justify-center" style="background: linear-gradient(135deg, #ec4899 0%, #be185d 100%);">
+          <i class="fas fa-champagne-glasses text-white/30 text-4xl"></i>
+          <button class="absolute top-3 right-3 w-8 h-8 bg-white/90 rounded-full flex items-center justify-center shadow" onclick="event.stopPropagation(); this.querySelector('i').classList.toggle('far'); this.querySelector('i').classList.toggle('fas'); this.querySelector('i').classList.toggle('text-red-500');">
+            <i class="fas fa-heart text-red-500 text-sm"></i>
+          </button>
+          <div class="absolute bottom-3 left-3 bg-white/95 rounded-lg px-2.5 py-1 backdrop-blur">
+            <p class="text-orange-600 font-extrabold text-lg leading-none">¥25,000<span class="text-xs text-slate-500 font-normal">/日</span></p>
+          </div>
+        </div>
+        <div class="p-4">
+          <h3 class="font-bold text-slate-800 text-[15px] leading-snug">結婚式場MC・司会進行</h3>
+          <p class="text-slate-500 text-xs mt-1">ウェディングベル株式会社</p>
+          <div class="flex items-center gap-3 mt-3 text-xs text-slate-500">
+            <span><i class="fas fa-map-marker-alt text-orange-400 mr-1"></i>大阪府</span>
+            <span><i class="far fa-calendar text-orange-400 mr-1"></i>3/22</span>
+            <span><i class="fas fa-star text-orange-400 mr-1"></i>経験者優遇</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Job Card 3 - Compact -->
+      <div class="card mb-3 cursor-pointer" onclick="go('js-detail')">
+        <div class="p-4 flex gap-3">
+          <div class="w-16 h-16 rounded-xl flex-shrink-0 flex items-center justify-center" style="background: linear-gradient(135deg, #3b82f6, #1d4ed8);">
+            <i class="fas fa-camera text-white/60 text-xl"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h3 class="font-bold text-slate-800 text-sm leading-snug">展示会ブース設営・撤去</h3>
+            <p class="text-slate-400 text-xs mt-0.5">株式会社エキシビション</p>
+            <div class="flex items-center justify-between mt-2">
+              <div class="flex items-center gap-2 text-xs text-slate-500">
+                <span>千葉県</span><span>4/1〜3</span>
+              </div>
+              <span class="text-orange-600 font-bold text-sm">¥15,000/日</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recently Viewed -->
+      <h2 class="text-base font-bold text-slate-800 mt-5 mb-3">最近チェックした求人</h2>
+      <div class="flex gap-3 overflow-x-auto -mx-5 px-5 pb-4">
+        <div class="min-w-[130px] card p-3 cursor-pointer" onclick="go('js-detail')">
+          <div class="w-10 h-10 rounded-xl mb-2 flex items-center justify-center" style="background:linear-gradient(135deg,#fbbf24,#f59e0b);"><i class="fas fa-bolt text-white text-sm"></i></div>
+          <p class="text-xs font-bold text-slate-800 leading-tight">照明オペレーター</p>
+          <p class="text-orange-500 text-xs font-bold mt-1">¥13,000</p>
+          <p class="text-slate-400 text-[10px] mt-0.5">東京都</p>
+        </div>
+        <div class="min-w-[130px] card p-3 cursor-pointer" onclick="go('js-detail')">
+          <div class="w-10 h-10 rounded-xl mb-2 flex items-center justify-center" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);"><i class="fas fa-headset text-white text-sm"></i></div>
+          <p class="text-xs font-bold text-slate-800 leading-tight">音響PA</p>
+          <p class="text-orange-500 text-xs font-bold mt-1">¥18,000</p>
+          <p class="text-slate-400 text-[10px] mt-0.5">大阪府</p>
+        </div>
+        <div class="min-w-[130px] card p-3 cursor-pointer" onclick="go('js-detail')">
+          <div class="w-10 h-10 rounded-xl mb-2 flex items-center justify-center" style="background:linear-gradient(135deg,#10b981,#059669);"><i class="fas fa-people-carry-box text-white text-sm"></i></div>
+          <p class="text-xs font-bold text-slate-800 leading-tight">運搬スタッフ</p>
+          <p class="text-orange-500 text-xs font-bold mt-1">¥11,000</p>
+          <p class="text-slate-400 text-[10px] mt-0.5">神奈川県</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="bottom-bar"><div class="flex justify-around">
+    <div class="tab on" onclick="go('js-home')"><i class="fas fa-home text-lg"></i><span>ホーム</span></div>
+    <div class="tab" onclick="go('js-search')"><i class="fas fa-search text-lg"></i><span>さがす</span></div>
+    <div class="tab" onclick="go('js-apps')"><i class="fas fa-clipboard-list text-lg"></i><span>応募</span></div>
+    <div class="tab" onclick="go('js-msg')"><i class="fas fa-comment text-lg"></i><span class="dot"></span><span>メッセージ</span></div>
+    <div class="tab" onclick="go('js-my')"><i class="fas fa-user text-lg"></i><span>マイページ</span></div>
+  </div></div>
+</div>
+
+<!-- ============================= -->
+<!-- 求職者: さがす                  -->
+<!-- ============================= -->
+<div class="screen" id="js-search">
+  <div class="bg-white pt-12 px-5 pb-4">
+    <h1 class="text-lg font-bold text-slate-800 mb-3">さがす</h1>
+    <div class="flex items-center gap-2 bg-slate-100 rounded-xl px-4 py-2.5 mb-3">
+      <i class="fas fa-search text-slate-400 text-sm"></i>
+      <input type="text" placeholder="キーワード（例: 設営、MC、照明）" class="bg-transparent flex-1 outline-none text-sm text-slate-700 placeholder:text-slate-400">
+    </div>
+    <div class="flex gap-2 overflow-x-auto pb-1 -mx-5 px-5">
+      <button class="chip bg-orange-50 text-orange-600 border border-orange-200"><i class="fas fa-sliders text-[10px]"></i>絞り込み</button>
+      <select class="chip bg-slate-100 text-slate-600 border-0 outline-none appearance-none pr-5 cursor-pointer">
+        <option>職種</option><option>企画・プロデュース</option><option>設営・撤去</option><option>MC・司会</option><option>音響・照明</option><option>運営</option>
+      </select>
+      <select class="chip bg-slate-100 text-slate-600 border-0 outline-none appearance-none pr-5 cursor-pointer">
+        <option>エリア</option><option>東京都</option><option>大阪府</option><option>愛知県</option><option>千葉県</option><option>神奈川県</option>
+      </select>
+      <select class="chip bg-slate-100 text-slate-600 border-0 outline-none appearance-none pr-5 cursor-pointer">
+        <option>日程</option><option>今週</option><option>来週</option><option>今月</option>
+      </select>
+    </div>
+  </div>
+  <div class="screen-body">
+    <div class="px-5 pt-3 fade">
+      <p class="text-slate-400 text-xs mb-3">128件の求人</p>
+      <!-- Result cards -->
+      <div class="card mb-3 cursor-pointer" onclick="go('js-detail')">
+        <div class="p-4 flex gap-3">
+          <div class="w-20 h-20 rounded-xl flex-shrink-0 img-placeholder flex items-center justify-center"><i class="fas fa-music text-white/50 text-2xl"></i></div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="chip bg-red-50 text-red-500 text-[10px] py-0.5 px-1.5 mb-1">急募</span>
+                <h3 class="font-bold text-slate-800 text-sm leading-tight">音楽フェス会場設営スタッフ</h3>
+              </div>
+              <span class="text-orange-600 font-extrabold text-sm whitespace-nowrap">¥12,000</span>
+            </div>
+            <p class="text-slate-400 text-xs mt-0.5">株式会社イベントプロ</p>
+            <div class="flex items-center gap-2 mt-2 text-[11px] text-slate-500">
+              <span><i class="fas fa-map-marker-alt text-orange-300 mr-0.5"></i>東京都</span>
+              <span><i class="far fa-calendar text-orange-300 mr-0.5"></i>3/15-17</span>
+              <span class="chip bg-orange-50 text-orange-500 text-[10px] py-0 px-1.5">残3枠</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card mb-3 cursor-pointer" onclick="go('js-detail')">
+        <div class="p-4 flex gap-3">
+          <div class="w-20 h-20 rounded-xl flex-shrink-0 flex items-center justify-center" style="background:linear-gradient(135deg,#ec4899,#be185d);"><i class="fas fa-champagne-glasses text-white/50 text-2xl"></i></div>
+          <div class="flex-1 min-w-0">
+            <h3 class="font-bold text-slate-800 text-sm leading-tight">企業展示会コンパニオン</h3>
+            <span class="text-orange-600 font-extrabold text-sm">¥15,000</span>
+            <p class="text-slate-400 text-xs mt-0.5">株式会社プロモーション</p>
+            <div class="flex items-center gap-2 mt-2 text-[11px] text-slate-500">
+              <span><i class="fas fa-map-marker-alt text-orange-300 mr-0.5"></i>千葉県</span>
+              <span><i class="far fa-calendar text-orange-300 mr-0.5"></i>4/1-3</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card mb-3 cursor-pointer" onclick="go('js-detail')">
+        <div class="p-4 flex gap-3">
+          <div class="w-20 h-20 rounded-xl flex-shrink-0 flex items-center justify-center" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);"><i class="fas fa-headset text-white/50 text-2xl"></i></div>
+          <div class="flex-1 min-w-0">
+            <h3 class="font-bold text-slate-800 text-sm leading-tight">ライブイベント音響オペレーター</h3>
+            <span class="text-orange-600 font-extrabold text-sm">¥18,000</span>
+            <p class="text-slate-400 text-xs mt-0.5">サウンドワークス株式会社</p>
+            <div class="flex items-center gap-2 mt-2 text-[11px] text-slate-500">
+              <span><i class="fas fa-map-marker-alt text-orange-300 mr-0.5"></i>大阪府</span>
+              <span><i class="far fa-calendar text-orange-300 mr-0.5"></i>3/28</span>
+              <span class="chip bg-blue-50 text-blue-500 text-[10px] py-0 px-1.5">要資格</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="bottom-bar"><div class="flex justify-around">
+    <div class="tab" onclick="go('js-home')"><i class="fas fa-home text-lg"></i><span>ホーム</span></div>
+    <div class="tab on" onclick="go('js-search')"><i class="fas fa-search text-lg"></i><span>さがす</span></div>
+    <div class="tab" onclick="go('js-apps')"><i class="fas fa-clipboard-list text-lg"></i><span>応募</span></div>
+    <div class="tab" onclick="go('js-msg')"><i class="fas fa-comment text-lg"></i><span class="dot"></span><span>メッセージ</span></div>
+    <div class="tab" onclick="go('js-my')"><i class="fas fa-user text-lg"></i><span>マイページ</span></div>
+  </div></div>
+</div>
+
+<!-- ============================= -->
+<!-- 求職者: 求人詳細                -->
+<!-- ============================= -->
+<div class="screen" id="js-detail">
+  <div class="relative">
+    <div class="img-placeholder h-52"><i class="fas fa-music text-white/30 text-5xl"></i></div>
+    <button class="absolute top-12 left-4 w-9 h-9 bg-white/90 rounded-full flex items-center justify-center shadow-sm" onclick="go('js-home')"><i class="fas fa-arrow-left text-slate-600 text-sm"></i></button>
+    <button class="absolute top-12 right-4 w-9 h-9 bg-white/90 rounded-full flex items-center justify-center shadow-sm" onclick="this.querySelector('i').classList.toggle('far'); this.querySelector('i').classList.toggle('fas'); this.querySelector('i').classList.toggle('text-red-500');"><i class="far fa-heart text-slate-400 text-sm"></i></button>
+    <div class="absolute bottom-0 left-0 right-0 h-6 bg-gradient-to-t from-surface to-transparent"></div>
+  </div>
+  <div class="screen-body">
+    <div class="px-5 pt-1 pb-24 fade">
+      <span class="chip bg-red-50 text-red-500 text-[10px] font-bold">急募 残3枠</span>
+      <h1 class="text-lg font-bold text-slate-800 mt-2 leading-snug">SUMMER SONIC 会場設営スタッフ</h1>
+      <p class="text-slate-400 text-sm mt-1">株式会社イベントプロ</p>
+      <div class="grid grid-cols-2 gap-2.5 mt-4">
+        <div class="bg-orange-50 rounded-xl p-3"><p class="text-[10px] text-slate-400 font-medium">報酬</p><p class="text-orange-600 font-extrabold text-xl mt-0.5">¥12,000<span class="text-xs font-normal text-slate-400">/日</span></p></div>
+        <div class="bg-slate-50 rounded-xl p-3"><p class="text-[10px] text-slate-400 font-medium">交通費</p><p class="text-slate-800 font-bold text-xl mt-0.5">¥1,000</p></div>
+        <div class="bg-slate-50 rounded-xl p-3"><p class="text-[10px] text-slate-400 font-medium">日程</p><p class="text-slate-800 font-bold text-sm mt-0.5">2026/3/15 〜 3/17</p></div>
+        <div class="bg-slate-50 rounded-xl p-3"><p class="text-[10px] text-slate-400 font-medium">募集人数</p><p class="text-slate-800 font-bold text-sm mt-0.5">10名<span class="text-red-500 text-xs ml-1">残3枠</span></p></div>
+      </div>
+      <div class="mt-5 space-y-4">
+        <div><h3 class="text-sm font-bold text-slate-800 mb-1.5">仕事内容</h3><p class="text-slate-500 text-xs leading-relaxed">大型音楽フェスティバルの会場設営・撤去作業です。ステージ設営、テント組み立て、機材搬入・搬出をチームで行います。未経験歓迎。先輩スタッフが丁寧にサポートします。</p></div>
+        <div><h3 class="text-sm font-bold text-slate-800 mb-1.5">集合場所</h3><p class="text-slate-500 text-xs">東京都江東区 お台場海浜公園<br><span class="text-slate-400">りんかい線「東京テレポート駅」徒歩10分</span></p></div>
+        <div><h3 class="text-sm font-bold text-slate-800 mb-1.5">時間</h3><p class="text-slate-500 text-xs">9:00 〜 18:00（休憩1時間）</p></div>
+        <div><h3 class="text-sm font-bold text-slate-800 mb-1.5">持ち物・服装</h3><p class="text-slate-500 text-xs">動きやすい服装・スニーカー・軍手（安全靴は貸出あり）</p></div>
+        <div><h3 class="text-sm font-bold text-slate-800 mb-1.5">対応職種</h3><div class="flex gap-1.5"><span class="chip bg-slate-100 text-slate-600">設営撤去</span><span class="chip bg-slate-100 text-slate-600">運営</span><span class="chip bg-slate-100 text-slate-600">運搬</span></div></div>
+      </div>
+      <!-- Company info -->
+      <div class="card mt-5 p-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 bg-orange-100 rounded-xl flex items-center justify-center"><i class="fas fa-building text-orange-500 text-sm"></i></div>
+          <div><p class="font-bold text-slate-800 text-sm">株式会社イベントプロ</p><p class="text-slate-400 text-xs">イベント制作 / 東京都渋谷区</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="absolute bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-slate-100 p-4 pb-8 z-50">
+    <button class="btn-primary" onclick="alert('応募が完了しました！企業からの連絡をお待ちください。')">この求人に応募する</button>
+  </div>
+</div>
+
+<!-- ============================= -->
+<!-- 求職者: 応募管理                -->
+<!-- ============================= -->
+<div class="screen" id="js-apps">
+  <div class="bg-white pt-12 px-5 pb-3"><h1 class="text-lg font-bold text-slate-800">応募状況</h1></div>
+  <div class="bg-white px-5 pb-3 border-b border-slate-100">
+    <div class="flex gap-2 overflow-x-auto">
+      <button class="chip bg-orange-500 text-white">すべて</button>
+      <button class="chip bg-slate-100 text-slate-500">応募中</button>
+      <button class="chip bg-slate-100 text-slate-500">選考中</button>
+      <button class="chip bg-slate-100 text-slate-500">成立</button>
+    </div>
+  </div>
+  <div class="screen-body">
+    <div class="px-5 pt-3 space-y-3 fade">
+      <div class="card p-4 cursor-pointer" onclick="go('js-detail')">
+        <div class="flex items-start justify-between mb-2"><h3 class="font-bold text-slate-800 text-sm">音楽フェス会場設営</h3><span class="chip bg-emerald-50 text-emerald-600 text-[10px]"><i class="fas fa-check-circle mr-0.5"></i>成立</span></div>
+        <p class="text-slate-400 text-xs">株式会社イベントプロ</p>
+        <p class="text-slate-400 text-xs mt-1"><i class="far fa-calendar mr-1"></i>3/15〜3/17 | ¥12,000/日</p>
+        <div class="bg-emerald-50 rounded-xl p-2.5 mt-3"><p class="text-emerald-700 text-xs font-medium"><i class="fas fa-party-horn mr-1"></i>おめでとうございます！承諾されました</p></div>
+      </div>
+      <div class="card p-4 cursor-pointer" onclick="go('js-detail')">
+        <div class="flex items-start justify-between mb-2"><h3 class="font-bold text-slate-800 text-sm">企業展示会運営スタッフ</h3><span class="chip bg-amber-50 text-amber-600 text-[10px]">選考中</span></div>
+        <p class="text-slate-400 text-xs">株式会社プロモーション</p>
+        <p class="text-slate-400 text-xs mt-1"><i class="far fa-calendar mr-1"></i>4/1〜4/3 | ¥15,000/日</p>
+        <div class="flex items-center gap-1.5 mt-2"><div class="flex-1 h-1 bg-slate-200 rounded-full"><div class="h-1 bg-amber-400 rounded-full" style="width:60%"></div></div><span class="text-[10px] text-slate-400">選考中</span></div>
+      </div>
+      <div class="card p-4">
+        <div class="flex items-start justify-between mb-2"><h3 class="font-bold text-slate-800 text-sm">結婚式場アシスタント</h3><span class="chip bg-blue-50 text-blue-500 text-[10px]">応募中</span></div>
+        <p class="text-slate-400 text-xs">ウェディングベル株式会社</p>
+        <p class="text-slate-400 text-xs mt-1"><i class="far fa-calendar mr-1"></i>3/22 | ¥10,000/日</p>
+        <button class="text-slate-400 text-xs mt-2 hover:text-red-400 transition" onclick="this.textContent='取り消し済み'; this.classList.add('text-red-400'); this.disabled=true;"><i class="fas fa-times mr-1"></i>取り消す</button>
+      </div>
+      <div class="card p-4 opacity-50">
+        <div class="flex items-start justify-between mb-2"><h3 class="font-bold text-slate-800 text-sm">ライブ音響スタッフ</h3><span class="chip bg-slate-100 text-slate-400 text-[10px]">不成立</span></div>
+        <p class="text-slate-400 text-xs">サウンドワークス株式会社 | 3/10</p>
+      </div>
+    </div>
+  </div>
+  <div class="bottom-bar"><div class="flex justify-around">
+    <div class="tab" onclick="go('js-home')"><i class="fas fa-home text-lg"></i><span>ホーム</span></div>
+    <div class="tab" onclick="go('js-search')"><i class="fas fa-search text-lg"></i><span>さがす</span></div>
+    <div class="tab on" onclick="go('js-apps')"><i class="fas fa-clipboard-list text-lg"></i><span>応募</span></div>
+    <div class="tab" onclick="go('js-msg')"><i class="fas fa-comment text-lg"></i><span class="dot"></span><span>メッセージ</span></div>
+    <div class="tab" onclick="go('js-my')"><i class="fas fa-user text-lg"></i><span>マイページ</span></div>
+  </div></div>
+</div>
+
+<!-- ============================= -->
+<!-- 求職者: メッセージ              -->
+<!-- ============================= -->
+<div class="screen" id="js-msg">
+  <div class="bg-white pt-12 px-5 pb-3 border-b border-slate-100">
+    <h1 class="text-lg font-bold text-slate-800">メッセージ</h1>
+    <p class="text-xs text-slate-400 mt-1">無料会員: 送信可能 残り <span class="text-orange-500 font-bold">2/3件</span> <button class="text-orange-500 font-semibold ml-1" onclick="go('js-my')">有料会員 →</button></p>
+  </div>
+  <div class="screen-body">
+    <div class="fade">
+      <div class="px-5 py-3.5 flex items-center gap-3 border-b border-slate-50 cursor-pointer active:bg-slate-50" onclick="go('js-chat')">
+        <div class="avatar bg-orange-100 text-orange-600">イ</div>
+        <div class="flex-1 min-w-0">
+          <div class="flex justify-between items-center"><p class="font-semibold text-slate-800 text-sm">株式会社イベントプロ</p><p class="text-slate-400 text-[10px]">12:30</p></div>
+          <p class="text-slate-500 text-xs truncate mt-0.5">承諾ありがとうございます！当日の集合場所は...</p>
+        </div>
+        <div class="w-5 h-5 bg-orange-500 rounded-full flex items-center justify-center flex-shrink-0"><span class="text-white text-[10px] font-bold">1</span></div>
+      </div>
+      <div class="px-5 py-3.5 flex items-center gap-3 border-b border-slate-50 cursor-pointer active:bg-slate-50" onclick="go('js-chat')">
+        <div class="avatar bg-pink-100 text-pink-600">ウ</div>
+        <div class="flex-1 min-w-0">
+          <div class="flex justify-between items-center"><p class="font-semibold text-slate-800 text-sm">ウェディングベル株式会社</p><p class="text-slate-400 text-[10px]">昨日</p></div>
+          <p class="text-slate-500 text-xs truncate mt-0.5">ご応募ありがとうございます。MC経験について...</p>
+        </div>
+        <div class="w-5 h-5 bg-orange-500 rounded-full flex items-center justify-center flex-shrink-0"><span class="text-white text-[10px] font-bold">1</span></div>
+      </div>
+      <div class="px-5 py-3.5 flex items-center gap-3 border-b border-slate-50 cursor-pointer active:bg-slate-50" onclick="go('js-chat')">
+        <div class="avatar bg-blue-100 text-blue-600">エ</div>
+        <div class="flex-1 min-w-0">
+          <div class="flex justify-between items-center"><p class="text-slate-700 text-sm">株式会社エキシビション</p><p class="text-slate-400 text-[10px]">3日前</p></div>
+          <p class="text-slate-400 text-xs truncate mt-0.5">お疲れ様でした。また宜しくお願いします。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="bottom-bar"><div class="flex justify-around">
+    <div class="tab" onclick="go('js-home')"><i class="fas fa-home text-lg"></i><span>ホーム</span></div>
+    <div class="tab" onclick="go('js-search')"><i class="fas fa-search text-lg"></i><span>さがす</span></div>
+    <div class="tab" onclick="go('js-apps')"><i class="fas fa-clipboard-list text-lg"></i><span>応募</span></div>
+    <div class="tab on" onclick="go('js-msg')"><i class="fas fa-comment text-lg"></i><span>メッセージ</span></div>
+    <div class="tab" onclick="go('js-my')"><i class="fas fa-user text-lg"></i><span>マイページ</span></div>
+  </div></div>
+</div>
+
+<!-- ============================= -->
+<!-- 求職者: チャット詳細            -->
+<!-- ============================= -->
+<div class="screen" id="js-chat">
+  <div class="bg-white pt-12 px-4 pb-3 border-b border-slate-100 flex items-center gap-3">
+    <button onclick="go('js-msg')"><i class="fas fa-arrow-left text-slate-600"></i></button>
+    <div class="flex-1 min-w-0">
+      <p class="font-bold text-slate-800 text-sm truncate">株式会社イベントプロ</p>
+      <p class="text-[10px] text-slate-400 truncate">音楽フェス設営スタッフ</p>
+    </div>
+    <div class="avatar bg-orange-100 text-orange-600 w-8 h-8 text-xs">イ</div>
+  </div>
+  <div class="chat-body">
+    <div class="px-4 pt-4 pb-4 fade">
+      <!-- Date separator -->
+      <div class="date-sep"><span>2026年3月13日</span></div>
+      <!-- Company message -->
+      <div class="flex items-end gap-2 mb-3">
+        <div class="max-w-[75%]">
+          <div class="bubble-l px-3.5 py-2.5">
+            <p class="text-slate-800 text-[13px] leading-relaxed">応募ありがとうございます！書類を確認しましたので、詳細をお送りします。</p>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-1 ml-1">10:30</p>
+        </div>
+      </div>
+      <!-- Company message -->
+      <div class="flex items-end gap-2 mb-3">
+        <div class="max-w-[75%]">
+          <div class="bubble-l px-3.5 py-2.5">
+            <p class="text-slate-800 text-[13px] leading-relaxed">集合場所は東京テレポート駅南口です。9:00集合でお願いします。当日は動きやすい服装でお越しください。</p>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-1 ml-1">10:31</p>
+        </div>
+      </div>
+      <!-- User message -->
+      <div class="flex items-end gap-2 mb-3 justify-end">
+        <div class="max-w-[75%]">
+          <div class="bubble-r-orange px-3.5 py-2.5">
+            <p class="text-[13px] leading-relaxed">ありがとうございます！承知しました。当日よろしくお願いいたします。</p>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-1 text-right mr-1">12:15</p>
+        </div>
+      </div>
+      <!-- Company message -->
+      <div class="flex items-end gap-2 mb-3">
+        <div class="max-w-[75%]">
+          <div class="bubble-l px-3.5 py-2.5">
+            <p class="text-slate-800 text-[13px] leading-relaxed">持ち物は軍手と飲み物をお持ちください。安全靴はこちらで用意します。</p>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-1 ml-1">14:20</p>
+        </div>
+      </div>
+      <!-- User message -->
+      <div class="flex items-end gap-2 mb-3 justify-end">
+        <div class="max-w-[75%]">
+          <div class="bubble-r-orange px-3.5 py-2.5">
+            <p class="text-[13px] leading-relaxed">了解しました！準備しておきます。</p>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-1 text-right mr-1">14:22</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- Chat input -->
+  <div class="chat-input">
+    <input type="text" placeholder="メッセージを入力..." class="flex-1 bg-slate-100 rounded-full px-4 py-2.5 text-sm outline-none">
+    <button class="w-10 h-10 bg-orange-500 rounded-full flex items-center justify-center flex-shrink-0" onclick="alert('メッセージを送信しました')"><i class="fas fa-paper-plane text-white text-sm"></i></button>
+  </div>
+</div>
+
+<!-- ============================= -->
+<!-- 求職者: 通知                    -->
+<!-- ============================= -->
+<div class="screen" id="js-notif">
+  <div class="bg-white pt-12 px-5 pb-3 border-b border-slate-100 flex items-center gap-3">
+    <button onclick="go('js-home')"><i class="fas fa-arrow-left text-slate-600"></i></button>
+    <h1 class="text-lg font-bold text-slate-800">通知</h1>
+  </div>
+  <div class="screen-body">
+    <div class="fade">
+      <div class="px-5 py-3 bg-orange-50/50 border-b border-slate-50 flex items-start gap-3 cursor-pointer active:bg-orange-50" onclick="go('js-apps')">
+        <div class="w-8 h-8 bg-emerald-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"><i class="fas fa-check text-emerald-600 text-xs"></i></div>
+        <div><p class="text-sm text-slate-800 font-medium">応募が承諾されました</p><p class="text-xs text-slate-500 mt-0.5">「音楽フェス設営」— 承諾されました</p><p class="text-[10px] text-slate-400 mt-1">30分前</p></div>
+      </div>
+      <div class="px-5 py-3 bg-orange-50/50 border-b border-slate-50 flex items-start gap-3 cursor-pointer active:bg-orange-50" onclick="go('js-msg')">
+        <div class="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"><i class="fas fa-envelope text-blue-600 text-xs"></i></div>
+        <div><p class="text-sm text-slate-800 font-medium">新しいメッセージ</p><p class="text-xs text-slate-500 mt-0.5">ウェディングベル株式会社から</p><p class="text-[10px] text-slate-400 mt-1">2時間前</p></div>
+      </div>
+      <div class="px-5 py-3 bg-orange-50/50 border-b border-slate-50 flex items-start gap-3 cursor-pointer active:bg-orange-50" onclick="go('js-search')">
+        <div class="w-8 h-8 bg-orange-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"><i class="fas fa-bolt text-orange-500 text-xs"></i></div>
+        <div><p class="text-sm text-slate-800 font-medium">おすすめ求人</p><p class="text-xs text-slate-500 mt-0.5">あなたの職種に3件の新着があります</p><p class="text-[10px] text-slate-400 mt-1">5時間前</p></div>
+      </div>
+      <div class="px-5 py-3 border-b border-slate-50 flex items-start gap-3 cursor-pointer active:bg-slate-50" onclick="alert('プロフィールを充実させるとスカウト率がアップします！')">
+        <div class="w-8 h-8 bg-slate-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"><i class="fas fa-megaphone text-slate-400 text-xs"></i></div>
+        <div><p class="text-sm text-slate-500">お知らせ</p><p class="text-xs text-slate-400 mt-0.5">プロフィールを充実させるとスカウト率UP</p><p class="text-[10px] text-slate-400 mt-1">1日前</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================= -->
+<!-- 求職者: マイページ              -->
+<!-- ============================= -->
+<div class="screen" id="js-my">
+  <div style="background: linear-gradient(135deg, #f97316, #ea580c); padding: 48px 20px 20px; color: #fff;">
+    <div class="flex items-center gap-4">
+      <div class="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center text-2xl font-bold">田</div>
+      <div>
+        <p class="text-lg font-bold">田中 太郎</p>
+        <div class="flex items-center gap-2 mt-1">
+          <span class="chip glass text-white text-[10px]">無料会員</span>
+          <span class="chip glass text-white text-[10px]"><i class="fas fa-check-circle mr-0.5"></i>本人確認済</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="screen-body">
+    <div class="px-5 pt-4 fade">
+      <!-- Upgrade Banner -->
+      <div class="card p-4 mb-4 cursor-pointer" style="background: linear-gradient(135deg, #fffbeb, #fef3c7); border-color: #fde68a;" onclick="alert('有料会員プラン：年額¥29,800でメッセージ月30件送信可能になります。')">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 bg-amber-400 rounded-xl flex items-center justify-center"><i class="fas fa-crown text-white"></i></div>
+          <div class="flex-1">
+            <p class="font-bold text-slate-800 text-sm">有料会員にアップグレード</p>
+            <p class="text-slate-500 text-xs mt-0.5">メッセージ月30件 — 年額 ¥29,800</p>
+          </div>
+          <i class="fas fa-chevron-right text-slate-400 text-xs"></i>
+        </div>
+      </div>
+      <!-- Profile Summary -->
+      <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">プロフィール</h3>
+      <div class="card divide-y divide-slate-50 mb-4">
+        <div class="px-4 py-3 flex justify-between"><span class="text-sm text-slate-500">居住地</span><span class="text-sm text-slate-800 font-medium">東京都</span></div>
+        <div class="px-4 py-3 flex justify-between"><span class="text-sm text-slate-500">対応エリア</span><span class="text-sm text-slate-800 font-medium">東京・千葉・神奈川</span></div>
+        <div class="px-4 py-3 flex justify-between"><span class="text-sm text-slate-500">対応職種</span><span class="text-sm text-slate-800 font-medium">設営・運営・音響</span></div>
+        <div class="px-4 py-3 flex justify-between"><span class="text-sm text-slate-500">経験年数</span><span class="text-sm text-slate-800 font-medium">3年</span></div>
+      </div>
+      <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">メニュー</h3>
+      <div class="card divide-y divide-slate-50 mb-4">
+        <div class="px-4 py-3 flex items-center gap-3 cursor-pointer" onclick="alert('プロフィール編集画面')"><i class="fas fa-pen text-slate-400 w-5 text-center text-sm"></i><span class="text-sm text-slate-700 flex-1">プロフィール編集</span><i class="fas fa-chevron-right text-slate-300 text-xs"></i></div>
+        <div class="px-4 py-3 flex items-center gap-3 cursor-pointer" onclick="go('js-apps')"><i class="fas fa-history text-slate-400 w-5 text-center text-sm"></i><span class="text-sm text-slate-700 flex-1">応募履歴</span><i class="fas fa-chevron-right text-slate-300 text-xs"></i></div>
+        <div class="px-4 py-3 flex items-center gap-3 cursor-pointer" onclick="alert('お気に入り一覧')"><i class="fas fa-heart text-slate-400 w-5 text-center text-sm"></i><span class="text-sm text-slate-700 flex-1">お気に入り一覧</span><i class="fas fa-chevron-right text-slate-300 text-xs"></i></div>
+        <div class="px-4 py-3 flex items-center gap-3 cursor-pointer" onclick="alert('設定画面')"><i class="fas fa-gear text-slate-400 w-5 text-center text-sm"></i><span class="text-sm text-slate-700 flex-1">設定</span><i class="fas fa-chevron-right text-slate-300 text-xs"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="bottom-bar"><div class="flex justify-around">
+    <div class="tab" onclick="go('js-home')"><i class="fas fa-home text-lg"></i><span>ホーム</span></div>
+    <div class="tab" onclick="go('js-search')"><i class="fas fa-search text-lg"></i><span>さがす</span></div>
+    <div class="tab" onclick="go('js-apps')"><i class="fas fa-clipboard-list text-lg"></i><span>応募</span></div>
+    <div class="tab" onclick="go('js-msg')"><i class="fas fa-comment text-lg"></i><span class="dot"></span><span>メッセージ</span></div>
+    <div class="tab on" onclick="go('js-my')"><i class="fas fa-user text-lg"></i><span>マイページ</span></div>
+  </div></div>
+</div>
+
+
+<!-- ============================= -->
+<!-- 企業: ダッシュボード             -->
+<!-- ============================= -->
+<div class="screen" id="co-dash">
+  <div style="background: linear-gradient(135deg, #0f172a, #1e293b); padding: 48px 20px 24px; color:#fff;">
+    <div class="flex items-center justify-between mb-5">
+      <div>
+        <p class="text-slate-400 text-xs">企業アカウント</p>
+        <p class="text-lg font-bold mt-0.5">株式会社イベントプロ</p>
+      </div>
+      <div class="w-10 h-10 bg-orange-500 rounded-xl flex items-center justify-center font-bold text-sm">イ</div>
+    </div>
+    <div class="grid grid-cols-3 gap-2">
+      <div class="bg-white/10 rounded-xl p-3 text-center cursor-pointer" onclick="go('co-jobs')"><p class="text-2xl font-extrabold">5</p><p class="text-[10px] text-slate-400">公開中求人</p></div>
+      <div class="bg-white/10 rounded-xl p-3 text-center cursor-pointer" onclick="go('co-applicants')"><p class="text-2xl font-extrabold text-orange-400">12</p><p class="text-[10px] text-slate-400">応募者</p></div>
+      <div class="bg-white/10 rounded-xl p-3 text-center"><p class="text-2xl font-extrabold text-emerald-400">3</p><p class="text-[10px] text-slate-400">成立</p></div>
+    </div>
+  </div>
+  <div class="screen-body">
+    <div class="px-5 pt-4 fade">
+      <div class="flex items-center justify-between mb-3"><h2 class="font-bold text-slate-800 text-sm">新着応募</h2><button class="text-orange-500 text-xs font-semibold" onclick="go('co-applicants')">すべて →</button></div>
+      <div class="space-y-2 mb-5">
+        <div class="card p-3.5 flex items-center gap-3 cursor-pointer" onclick="go('co-applicants')">
+          <div class="avatar bg-blue-100 text-blue-600">佐</div>
+          <div class="flex-1"><p class="font-semibold text-slate-800 text-sm">佐藤 花子</p><p class="text-slate-400 text-xs">音楽フェス設営 に応募</p></div>
+          <span class="chip bg-orange-50 text-orange-500 text-[10px]">新規</span>
+        </div>
+        <div class="card p-3.5 flex items-center gap-3 cursor-pointer" onclick="go('co-applicants')">
+          <div class="avatar bg-emerald-100 text-emerald-600">山</div>
+          <div class="flex-1"><p class="font-semibold text-slate-800 text-sm">山田 次郎</p><p class="text-slate-400 text-xs">展示会ブース設営 に応募</p></div>
+          <span class="chip bg-orange-50 text-orange-500 text-[10px]">新規</span>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between mb-3"><h2 class="font-bold text-slate-800 text-sm">公開中の求人</h2><button class="text-orange-500 text-xs font-semibold" onclick="go('co-jobs')">管理 →</button></div>
+      <div class="card p-4 mb-4 cursor-pointer" onclick="go('co-jobs')">
+        <div class="flex justify-between items-start">
+          <div><p class="font-bold text-slate-800 text-sm">音楽フェス会場設営</p><p class="text-slate-400 text-xs mt-0.5">3/15〜3/17 | ¥12,000/日</p></div>
+          <span class="chip bg-emerald-50 text-emerald-600 text-[10px]">公開中</span>
+        </div>
+        <div class="flex items-center gap-2 mt-3">
+          <div class="flex-1 h-2 bg-slate-100 rounded-full"><div class="h-2 bg-orange-500 rounded-full transition-all" style="width:70%"></div></div>
+          <span class="text-xs text-slate-500 font-medium">7/10名</span>
+        </div>
+      </div>
+
+      <button class="btn-primary flex items-center justify-center gap-2" onclick="go('co-create')"><i class="fas fa-plus text-sm"></i>新しい求人を作成</button>
+    </div>
+  </div>
+  <div class="bottom-bar"><div class="flex justify-around">
+    <div class="tab on" onclick="go('co-dash')"><i class="fas fa-chart-line text-lg"></i><span>ダッシュボード</span></div>
+    <div class="tab" onclick="go('co-jobs')"><i class="fas fa-briefcase text-lg"></i><span>求人管理</span></div>
+    <div class="tab" onclick="go('co-applicants')"><i class="fas fa-users text-lg"></i><span>応募者</span></div>
+    <div class="tab" onclick="go('co-scout')"><i class="fas fa-binoculars text-lg"></i><span>スカウト</span></div>
+    <div class="tab" onclick="go('co-msg')"><i class="fas fa-comment text-lg"></i><span class="dot"></span><span>メッセージ</span></div>
+  </div></div>
+</div>
+
+<!-- 企業: 求人管理 -->
+<div class="screen" id="co-jobs">
+  <div class="bg-white pt-12 px-5 pb-3 border-b border-slate-100"><h1 class="text-lg font-bold text-slate-800">求人管理</h1></div>
+  <div class="screen-body"><div class="px-5 pt-3 space-y-3 fade">
+    <div class="card p-4">
+      <div class="flex justify-between items-start mb-2"><p class="font-bold text-slate-800 text-sm">音楽フェス会場設営</p><span class="chip bg-emerald-50 text-emerald-600 text-[10px]">公開中</span></div>
+      <p class="text-slate-400 text-xs">3/15-17 | ¥12,000/日 | 7/10名</p>
+      <div class="flex gap-2 mt-3">
+        <button class="chip bg-slate-100 text-slate-600 cursor-pointer" onclick="alert('求人を編集中...')">編集</button>
+        <button class="chip bg-red-50 text-red-500 cursor-pointer" onclick="this.textContent='停止済み'; this.classList.remove('bg-red-50','text-red-500'); this.classList.add('bg-slate-100','text-slate-400'); this.disabled=true; this.closest('.card').querySelector('.chip.bg-emerald-50').textContent='停止中'; this.closest('.card').querySelector('.chip.bg-emerald-50').classList.remove('bg-emerald-50','text-emerald-600'); this.closest('.card').querySelector('.chip.bg-emerald-50, .chip.text-emerald-600').classList.add('bg-slate-100','text-slate-400');">停止</button>
+      </div>
+    </div>
+    <div class="card p-4">
+      <div class="flex justify-between items-start mb-2"><p class="font-bold text-slate-800 text-sm">展示会ブース設営・撤去</p><span class="chip bg-emerald-50 text-emerald-600 text-[10px]" id="co-job2-status">公開中</span></div>
+      <p class="text-slate-400 text-xs">4/1-3 | ¥15,000/日 | 3/8名</p>
+      <div class="flex gap-2 mt-3">
+        <button class="chip bg-slate-100 text-slate-600 cursor-pointer" onclick="alert('求人を編集中...')">編集</button>
+        <button class="chip bg-red-50 text-red-500 cursor-pointer" onclick="this.textContent='停止済み'; this.classList.remove('bg-red-50','text-red-500'); this.classList.add('bg-slate-100','text-slate-400'); this.disabled=true; var s=document.getElementById('co-job2-status'); s.textContent='停止中'; s.className='chip bg-slate-100 text-slate-400 text-[10px]';">停止</button>
+      </div>
+    </div>
+    <div class="card p-4 opacity-50" id="co-job3-card">
+      <div class="flex justify-between items-start mb-2"><p class="font-bold text-slate-800 text-sm">春祭り運営スタッフ</p><span class="chip bg-slate-100 text-slate-400 text-[10px]" id="co-job3-status">下書き</span></div>
+      <p class="text-slate-400 text-xs">4/10-12 | ¥11,000/日</p>
+      <div class="flex gap-2 mt-3">
+        <button class="chip bg-slate-100 text-slate-600 cursor-pointer" onclick="alert('求人を編集中...')">編集</button>
+        <button class="chip bg-orange-50 text-orange-500 cursor-pointer" id="co-job3-pub" onclick="this.textContent='公開中'; this.classList.remove('bg-orange-50','text-orange-500'); this.classList.add('bg-emerald-50','text-emerald-600'); var s=document.getElementById('co-job3-status'); s.textContent='公開中'; s.className='chip bg-emerald-50 text-emerald-600 text-[10px]'; document.getElementById('co-job3-card').classList.remove('opacity-50');">公開する</button>
+      </div>
+    </div>
+  </div></div>
+  <div class="bottom-bar"><div class="flex justify-around">
+    <div class="tab" onclick="go('co-dash')"><i class="fas fa-chart-line text-lg"></i><span>ダッシュボード</span></div>
+    <div class="tab on" onclick="go('co-jobs')"><i class="fas fa-briefcase text-lg"></i><span>求人管理</span></div>
+    <div class="tab" onclick="go('co-applicants')"><i class="fas fa-users text-lg"></i><span>応募者</span></div>
+    <div class="tab" onclick="go('co-scout')"><i class="fas fa-binoculars text-lg"></i><span>スカウト</span></div>
+    <div class="tab" onclick="go('co-msg')"><i class="fas fa-comment text-lg"></i><span class="dot"></span><span>メッセージ</span></div>
+  </div></div>
+</div>
+
+<!-- 企業: 応募者管理 -->
+<div class="screen" id="co-applicants">
+  <div class="bg-white pt-12 px-5 pb-3 border-b border-slate-100"><h1 class="text-lg font-bold text-slate-800">応募者管理</h1></div>
+  <div class="screen-body"><div class="px-5 pt-3 space-y-3 fade">
+    <div class="card p-4">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="avatar bg-blue-100 text-blue-600">佐</div>
+        <div class="flex-1"><p class="font-semibold text-slate-800 text-sm">佐藤 花子</p><p class="text-slate-400 text-xs">設営経験2年 | 東京都</p></div>
+        <span class="chip bg-blue-50 text-blue-500 text-[10px]" id="app1-status">応募中</span>
+      </div>
+      <p class="text-slate-400 text-xs mb-3">→ 音楽フェス会場設営スタッフ</p>
+      <div class="flex gap-2" id="app1-btns">
+        <button class="flex-1 bg-orange-500 text-white py-2.5 rounded-xl text-xs font-bold" onclick="this.textContent='承諾済み'; this.classList.remove('bg-orange-500'); this.classList.add('bg-emerald-500'); var s=document.getElementById('app1-status'); s.textContent='成立'; s.className='chip bg-emerald-50 text-emerald-600 text-[10px]'; this.nextElementSibling.style.display='none';">承諾する</button>
+        <button class="flex-1 bg-slate-100 text-slate-600 py-2.5 rounded-xl text-xs font-semibold" onclick="this.textContent='辞退済み'; this.classList.add('text-red-400'); var s=document.getElementById('app1-status'); s.textContent='辞退'; s.className='chip bg-red-50 text-red-500 text-[10px]'; this.previousElementSibling.style.display='none';">辞退する</button>
+      </div>
+    </div>
+    <div class="card p-4">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="avatar bg-emerald-100 text-emerald-600">山</div>
+        <div class="flex-1"><p class="font-semibold text-slate-800 text-sm">山田 次郎</p><p class="text-slate-400 text-xs">運営経験5年 | 千葉県</p></div>
+        <span class="chip bg-amber-50 text-amber-600 text-[10px]" id="app2-status">選考中</span>
+      </div>
+      <p class="text-slate-400 text-xs mb-3">→ 展示会ブース設営・撤去</p>
+      <div class="flex gap-2" id="app2-btns">
+        <button class="flex-1 bg-orange-500 text-white py-2.5 rounded-xl text-xs font-bold" onclick="this.textContent='承諾済み'; this.classList.remove('bg-orange-500'); this.classList.add('bg-emerald-500'); var s=document.getElementById('app2-status'); s.textContent='成立'; s.className='chip bg-emerald-50 text-emerald-600 text-[10px]'; this.nextElementSibling.style.display='none';">承諾する</button>
+        <button class="flex-1 bg-slate-100 text-slate-600 py-2.5 rounded-xl text-xs font-semibold" onclick="this.textContent='辞退済み'; this.classList.add('text-red-400'); var s=document.getElementById('app2-status'); s.textContent='辞退'; s.className='chip bg-red-50 text-red-500 text-[10px]'; this.previousElementSibling.style.display='none';">辞退する</button>
+      </div>
+    </div>
+    <div class="card p-4">
+      <div class="flex items-center gap-3">
+        <div class="avatar bg-purple-100 text-purple-600">田</div>
+        <div class="flex-1"><p class="font-semibold text-slate-800 text-sm">田中 太郎</p><p class="text-slate-400 text-xs">設営経験3年 | 東京都</p></div>
+        <span class="chip bg-emerald-50 text-emerald-600 text-[10px]"><i class="fas fa-check mr-0.5"></i>成立</span>
+      </div>
+    </div>
+  </div></div>
+  <div class="bottom-bar"><div class="flex justify-around">
+    <div class="tab" onclick="go('co-dash')"><i class="fas fa-chart-line text-lg"></i><span>ダッシュボード</span></div>
+    <div class="tab" onclick="go('co-jobs')"><i class="fas fa-briefcase text-lg"></i><span>求人管理</span></div>
+    <div class="tab on" onclick="go('co-applicants')"><i class="fas fa-users text-lg"></i><span>応募者</span></div>
+    <div class="tab" onclick="go('co-scout')"><i class="fas fa-binoculars text-lg"></i><span>スカウト</span></div>
+    <div class="tab" onclick="go('co-msg')"><i class="fas fa-comment text-lg"></i><span class="dot"></span><span>メッセージ</span></div>
+  </div></div>
+</div>
+
+<!-- 企業: スカウト -->
+<div class="screen" id="co-scout">
+  <div class="bg-white pt-12 px-5 pb-3 border-b border-slate-100">
+    <h1 class="text-lg font-bold text-slate-800 mb-3">人材検索・スカウト</h1>
+    <div class="flex items-center gap-2 bg-slate-100 rounded-xl px-4 py-2.5">
+      <i class="fas fa-search text-slate-400 text-sm"></i>
+      <input type="text" placeholder="スキル・職種で検索" class="bg-transparent flex-1 outline-none text-sm">
+    </div>
+  </div>
+  <div class="screen-body"><div class="px-5 pt-3 space-y-3 fade">
+    <div class="card p-4">
+      <div class="flex items-center gap-3 mb-2"><div class="avatar bg-orange-100 text-orange-600">鈴</div><div><p class="font-semibold text-slate-800 text-sm">鈴木 一郎</p><p class="text-slate-400 text-xs">音響・照明 | 経験7年</p></div></div>
+      <div class="flex gap-1.5 flex-wrap mb-3"><span class="chip bg-slate-100 text-slate-600 text-[10px]">音響</span><span class="chip bg-slate-100 text-slate-600 text-[10px]">照明</span><span class="chip bg-slate-100 text-slate-600 text-[10px]">PA</span></div>
+      <button class="w-full bg-navy-800 text-white py-2.5 rounded-xl text-xs font-bold" onclick="alert('スカウトを送信しました！'); this.textContent='送信済み'; this.classList.remove('bg-navy-800'); this.classList.add('bg-slate-300','text-slate-500'); this.disabled=true;"><i class="fas fa-paper-plane mr-1.5"></i>スカウトを送る</button>
+    </div>
+    <div class="card p-4">
+      <div class="flex items-center gap-3 mb-2"><div class="avatar bg-pink-100 text-pink-600">高</div><div><p class="font-semibold text-slate-800 text-sm">高橋 美咲</p><p class="text-slate-400 text-xs">MC・司会 | 経験4年</p></div></div>
+      <div class="flex gap-1.5 flex-wrap mb-3"><span class="chip bg-slate-100 text-slate-600 text-[10px]">MC</span><span class="chip bg-slate-100 text-slate-600 text-[10px]">司会</span><span class="chip bg-slate-100 text-slate-600 text-[10px]">ナレーション</span></div>
+      <button class="w-full bg-navy-800 text-white py-2.5 rounded-xl text-xs font-bold" onclick="alert('スカウトを送信しました！'); this.textContent='送信済み'; this.classList.remove('bg-navy-800'); this.classList.add('bg-slate-300','text-slate-500'); this.disabled=true;"><i class="fas fa-paper-plane mr-1.5"></i>スカウトを送る</button>
+    </div>
+  </div></div>
+  <div class="bottom-bar"><div class="flex justify-around">
+    <div class="tab" onclick="go('co-dash')"><i class="fas fa-chart-line text-lg"></i><span>ダッシュボード</span></div>
+    <div class="tab" onclick="go('co-jobs')"><i class="fas fa-briefcase text-lg"></i><span>求人管理</span></div>
+    <div class="tab" onclick="go('co-applicants')"><i class="fas fa-users text-lg"></i><span>応募者</span></div>
+    <div class="tab on" onclick="go('co-scout')"><i class="fas fa-binoculars text-lg"></i><span>スカウト</span></div>
+    <div class="tab" onclick="go('co-msg')"><i class="fas fa-comment text-lg"></i><span class="dot"></span><span>メッセージ</span></div>
+  </div></div>
+</div>
+
+<!-- 企業: メッセージ -->
+<div class="screen" id="co-msg">
+  <div class="bg-white pt-12 px-5 pb-3 border-b border-slate-100"><h1 class="text-lg font-bold text-slate-800">メッセージ</h1></div>
+  <div class="screen-body"><div class="fade">
+    <div class="px-5 py-3.5 flex items-center gap-3 border-b border-slate-50 cursor-pointer active:bg-slate-50" onclick="go('co-chat')">
+      <div class="avatar bg-purple-100 text-purple-600">田</div>
+      <div class="flex-1 min-w-0"><div class="flex justify-between"><p class="font-semibold text-slate-800 text-sm">田中 太郎</p><p class="text-slate-400 text-[10px]">12:30</p></div><p class="text-slate-500 text-xs truncate mt-0.5">ありがとうございます！当日宜しくお願いします。</p></div>
+      <div class="w-5 h-5 bg-orange-500 rounded-full flex items-center justify-center"><span class="text-white text-[10px] font-bold">1</span></div>
+    </div>
+    <div class="px-5 py-3.5 flex items-center gap-3 border-b border-slate-50 cursor-pointer active:bg-slate-50" onclick="go('co-chat')">
+      <div class="avatar bg-blue-100 text-blue-600">佐</div>
+      <div class="flex-1 min-w-0"><div class="flex justify-between"><p class="font-semibold text-slate-800 text-sm">佐藤 花子</p><p class="text-slate-400 text-[10px]">昨日</p></div><p class="text-slate-500 text-xs truncate mt-0.5">応募させていただきました。宜しくお願いします。</p></div>
+      <div class="w-5 h-5 bg-orange-500 rounded-full flex items-center justify-center"><span class="text-white text-[10px] font-bold">2</span></div>
+    </div>
+  </div></div>
+  <div class="bottom-bar"><div class="flex justify-around">
+    <div class="tab" onclick="go('co-dash')"><i class="fas fa-chart-line text-lg"></i><span>ダッシュボード</span></div>
+    <div class="tab" onclick="go('co-jobs')"><i class="fas fa-briefcase text-lg"></i><span>求人管理</span></div>
+    <div class="tab" onclick="go('co-applicants')"><i class="fas fa-users text-lg"></i><span>応募者</span></div>
+    <div class="tab" onclick="go('co-scout')"><i class="fas fa-binoculars text-lg"></i><span>スカウト</span></div>
+    <div class="tab on" onclick="go('co-msg')"><i class="fas fa-comment text-lg"></i><span>メッセージ</span></div>
+  </div></div>
+</div>
+
+<!-- ============================= -->
+<!-- 企業: チャット詳細              -->
+<!-- ============================= -->
+<div class="screen" id="co-chat">
+  <div class="bg-white pt-12 px-4 pb-3 border-b border-slate-100 flex items-center gap-3">
+    <button onclick="go('co-msg')"><i class="fas fa-arrow-left text-slate-600"></i></button>
+    <div class="avatar bg-purple-100 text-purple-600 w-8 h-8 text-xs">田</div>
+    <div class="flex-1 min-w-0">
+      <p class="font-bold text-slate-800 text-sm truncate">田中 太郎</p>
+      <p class="text-[10px] text-slate-400">音楽フェス設営スタッフ</p>
+    </div>
+  </div>
+  <div class="chat-body">
+    <div class="px-4 pt-4 pb-4 fade">
+      <!-- Date separator -->
+      <div class="date-sep"><span>2026年3月13日</span></div>
+      <!-- Company message (right, navy) -->
+      <div class="flex items-end gap-2 mb-3 justify-end">
+        <div class="max-w-[75%]">
+          <div class="bubble-r-navy px-3.5 py-2.5">
+            <p class="text-[13px] leading-relaxed">承諾ありがとうございます！当日の集合場所についてご連絡します。</p>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-1 text-right mr-1">10:30</p>
+        </div>
+      </div>
+      <!-- User message (left, gray) -->
+      <div class="flex items-end gap-2 mb-3">
+        <div class="max-w-[75%]">
+          <div class="bubble-l px-3.5 py-2.5">
+            <p class="text-slate-800 text-[13px] leading-relaxed">ありがとうございます！よろしくお願いいたします。</p>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-1 ml-1">10:32</p>
+        </div>
+      </div>
+      <!-- Company message -->
+      <div class="flex items-end gap-2 mb-3 justify-end">
+        <div class="max-w-[75%]">
+          <div class="bubble-r-navy px-3.5 py-2.5">
+            <p class="text-[13px] leading-relaxed">東京テレポート駅南口に9:00集合です。動きやすい服装でお越しください。</p>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-1 text-right mr-1">10:33</p>
+        </div>
+      </div>
+      <!-- User message -->
+      <div class="flex items-end gap-2 mb-3">
+        <div class="max-w-[75%]">
+          <div class="bubble-l px-3.5 py-2.5">
+            <p class="text-slate-800 text-[13px] leading-relaxed">了解しました！</p>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-1 ml-1">12:15</p>
+        </div>
+      </div>
+      <!-- Company message -->
+      <div class="flex items-end gap-2 mb-3 justify-end">
+        <div class="max-w-[75%]">
+          <div class="bubble-r-navy px-3.5 py-2.5">
+            <p class="text-[13px] leading-relaxed">持ち物は軍手と飲み物をお持ちください。</p>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-1 text-right mr-1">14:20</p>
+        </div>
+      </div>
+      <!-- User message -->
+      <div class="flex items-end gap-2 mb-3">
+        <div class="max-w-[75%]">
+          <div class="bubble-l px-3.5 py-2.5">
+            <p class="text-slate-800 text-[13px] leading-relaxed">準備しておきます。当日よろしくお願いします！</p>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-1 ml-1">14:22</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- Chat input -->
+  <div class="chat-input">
+    <input type="text" placeholder="メッセージを入力..." class="flex-1 bg-slate-100 rounded-full px-4 py-2.5 text-sm outline-none">
+    <button class="w-10 h-10 bg-navy-800 rounded-full flex items-center justify-center flex-shrink-0" onclick="alert('メッセージを送信しました')"><i class="fas fa-paper-plane text-white text-sm"></i></button>
+  </div>
+</div>
+
+<!-- 企業: 求人作成 -->
+<div class="screen" id="co-create">
+  <div class="bg-white pt-12 px-5 pb-3 border-b border-slate-100 flex items-center gap-3">
+    <button onclick="go('co-dash')"><i class="fas fa-arrow-left text-slate-600"></i></button>
+    <h1 class="text-lg font-bold text-slate-800">求人作成</h1>
+  </div>
+  <div class="screen-body"><div class="px-5 pt-4 space-y-4 fade">
+    <div><label class="text-xs font-bold text-slate-500 block mb-1.5">タイトル <span class="text-red-400">*</span></label><input class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 transition" placeholder="例: 音楽フェス設営スタッフ"></div>
+    <div><label class="text-xs font-bold text-slate-500 block mb-1.5">仕事内容 <span class="text-red-400">*</span></label><textarea class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-orange-400 h-20 resize-none" placeholder="仕事の概要..."></textarea></div>
+    <div class="grid grid-cols-2 gap-3">
+      <div><label class="text-xs font-bold text-slate-500 block mb-1.5">職種 <span class="text-red-400">*</span></label><select class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm outline-none"><option>選択</option><option>設営撤去</option><option>MC</option><option>音響</option></select></div>
+      <div><label class="text-xs font-bold text-slate-500 block mb-1.5">エリア <span class="text-red-400">*</span></label><select class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm outline-none"><option>選択</option><option>東京都</option><option>大阪府</option></select></div>
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+      <div><label class="text-xs font-bold text-slate-500 block mb-1.5">開始日 <span class="text-red-400">*</span></label><input type="date" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm outline-none"></div>
+      <div><label class="text-xs font-bold text-slate-500 block mb-1.5">終了日</label><input type="date" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm outline-none"></div>
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+      <div><label class="text-xs font-bold text-slate-500 block mb-1.5">日給 <span class="text-red-400">*</span></label><input class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm outline-none" placeholder="¥12,000"></div>
+      <div><label class="text-xs font-bold text-slate-500 block mb-1.5">募集人数 <span class="text-red-400">*</span></label><input type="number" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm outline-none" placeholder="10"></div>
+    </div>
+    <div class="flex gap-3 pb-8">
+      <button class="flex-1 bg-slate-100 text-slate-600 py-3.5 rounded-xl font-semibold text-sm" onclick="alert('下書きを保存しました')">下書き保存</button>
+      <button class="flex-1 btn-primary" onclick="alert('求人を公開しました！');go('co-jobs')">公開する</button>
+    </div>
+  </div></div>
+</div>
+
+
+<!-- ============================= -->
+<!-- 管理者: ダッシュボード           -->
+<!-- ============================= -->
+<div class="screen" id="ad-dash">
+  <div style="background: linear-gradient(135deg, #0f172a, #1e293b); padding: 48px 20px 24px; color:#fff;">
+    <div class="flex items-center justify-between mb-5">
+      <div>
+        <p class="text-slate-500 text-[10px] font-medium tracking-wider uppercase">Admin Panel</p>
+        <p class="text-lg font-bold mt-0.5">Giggy 管理画面</p>
+      </div>
+      <div class="w-9 h-9 bg-orange-500 rounded-lg flex items-center justify-center"><i class="fas fa-shield-halved text-sm"></i></div>
+    </div>
+    <div class="grid grid-cols-2 gap-2">
+      <div class="bg-white/[0.06] rounded-xl p-3 border border-white/10 cursor-pointer" onclick="go('ad-users')"><p class="text-slate-400 text-[10px]">総ユーザー</p><p class="text-xl font-extrabold mt-1">1,234</p><p class="text-emerald-400 text-[10px]">+45 今月</p></div>
+      <div class="bg-white/[0.06] rounded-xl p-3 border border-white/10 cursor-pointer" onclick="go('ad-users')"><p class="text-slate-400 text-[10px]">総企業</p><p class="text-xl font-extrabold mt-1">89</p><p class="text-emerald-400 text-[10px]">+8 今月</p></div>
+      <div class="bg-white/[0.06] rounded-xl p-3 border border-white/10 cursor-pointer" onclick="go('ad-jobs')"><p class="text-slate-400 text-[10px]">公開中案件</p><p class="text-xl font-extrabold mt-1">156</p></div>
+      <div class="bg-white/[0.06] rounded-xl p-3 border border-white/10"><p class="text-slate-400 text-[10px]">累計マッチング</p><p class="text-xl font-extrabold mt-1 text-orange-400">342</p></div>
+    </div>
+  </div>
+  <div class="screen-body"><div class="px-5 pt-4 fade">
+    <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">要対応</h2>
+    <div class="space-y-2 mb-5">
+      <div class="card p-3.5 flex items-center gap-3 cursor-pointer" onclick="go('ad-reports')">
+        <div class="w-9 h-9 bg-red-100 rounded-xl flex items-center justify-center"><i class="fas fa-flag text-red-500 text-xs"></i></div>
+        <div class="flex-1"><p class="text-sm font-semibold text-slate-800">未対応の通報</p><p class="text-xs text-slate-400">3件が待機中</p></div>
+        <span class="w-6 h-6 bg-red-500 rounded-full text-white text-xs font-bold flex items-center justify-center">3</span>
+      </div>
+      <div class="card p-3.5 flex items-center gap-3 cursor-pointer" onclick="go('ad-users')">
+        <div class="w-9 h-9 bg-amber-100 rounded-xl flex items-center justify-center"><i class="fas fa-user-clock text-amber-500 text-xs"></i></div>
+        <div class="flex-1"><p class="text-sm font-semibold text-slate-800">企業審査待ち</p><p class="text-xs text-slate-400">2社が申請中</p></div>
+        <span class="w-6 h-6 bg-amber-500 rounded-full text-white text-xs font-bold flex items-center justify-center">2</span>
+      </div>
+    </div>
+    <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">管理メニュー</h2>
+    <div class="grid grid-cols-3 gap-2 mb-4">
+      <div class="card p-3 text-center cursor-pointer" onclick="go('ad-users')"><i class="fas fa-users text-orange-500 text-lg mb-1.5"></i><p class="text-[10px] font-medium text-slate-600">ユーザー</p></div>
+      <div class="card p-3 text-center cursor-pointer" onclick="go('ad-jobs')"><i class="fas fa-briefcase text-blue-500 text-lg mb-1.5"></i><p class="text-[10px] font-medium text-slate-600">案件</p></div>
+      <div class="card p-3 text-center cursor-pointer" onclick="go('ad-reports')"><i class="fas fa-flag text-red-500 text-lg mb-1.5"></i><p class="text-[10px] font-medium text-slate-600">通報</p></div>
+      <div class="card p-3 text-center cursor-pointer" onclick="go('ad-audit')"><i class="fas fa-scroll text-emerald-500 text-lg mb-1.5"></i><p class="text-[10px] font-medium text-slate-600">監査ログ</p></div>
+      <div class="card p-3 text-center cursor-pointer" onclick="go('ad-master')"><i class="fas fa-database text-purple-500 text-lg mb-1.5"></i><p class="text-[10px] font-medium text-slate-600">マスター</p></div>
+      <div class="card p-3 text-center cursor-pointer" onclick="alert('課金管理画面（準備中）')"><i class="fas fa-credit-card text-slate-400 text-lg mb-1.5"></i><p class="text-[10px] font-medium text-slate-600">課金</p></div>
+    </div>
+  </div></div>
+</div>
+
+<!-- 管理者: ユーザー -->
+<div class="screen" id="ad-users">
+  <div class="bg-white pt-12 px-5 pb-3 border-b border-slate-100 flex items-center gap-3"><button onclick="go('ad-dash')"><i class="fas fa-arrow-left text-slate-600"></i></button><h1 class="text-lg font-bold text-slate-800">ユーザー管理</h1></div>
+  <div class="bg-white px-5 pb-3"><div class="flex gap-2"><button class="chip bg-slate-800 text-white">すべて</button><button class="chip bg-slate-100 text-slate-500">求職者</button><button class="chip bg-slate-100 text-slate-500">企業</button><button class="chip bg-slate-100 text-slate-500">審査待ち</button></div></div>
+  <div class="screen-body"><div class="px-5 pt-3 space-y-2 fade">
+    <div class="card p-3.5 flex items-center gap-3"><div class="avatar bg-blue-100 text-blue-600 text-xs"><i class="fas fa-user"></i></div><div class="flex-1"><p class="text-sm font-medium">田中 太郎</p><p class="text-xs text-slate-400">求職者 | 本人確認済</p></div><span class="chip bg-emerald-50 text-emerald-600 text-[10px]">有効</span></div>
+    <div class="card p-3.5 flex items-center gap-3 border-amber-200 bg-amber-50/30" id="ad-user-review">
+      <div class="avatar bg-amber-100 text-amber-600 text-xs"><i class="fas fa-building"></i></div>
+      <div class="flex-1"><p class="text-sm font-medium">株式会社ニューイベント</p><p class="text-xs text-slate-400" id="ad-user-review-sub">企業 | 審査待ち</p></div>
+      <div class="flex gap-1" id="ad-user-review-btns">
+        <button class="chip bg-emerald-500 text-white text-[10px] cursor-pointer" onclick="var card=document.getElementById('ad-user-review'); card.classList.remove('border-amber-200','bg-amber-50/30'); document.getElementById('ad-user-review-sub').textContent='企業 | 審査済'; document.getElementById('ad-user-review-btns').innerHTML='<span class=\'chip bg-emerald-50 text-emerald-600 text-[10px]\'>承認済み</span>';">承認</button>
+        <button class="chip bg-red-50 text-red-500 text-[10px] cursor-pointer" onclick="var card=document.getElementById('ad-user-review'); card.classList.remove('border-amber-200','bg-amber-50/30'); card.classList.add('opacity-50'); document.getElementById('ad-user-review-sub').textContent='企業 | 却下済み'; document.getElementById('ad-user-review-btns').innerHTML='<span class=\'chip bg-red-50 text-red-500 text-[10px]\'>却下済み</span>';">却下</button>
+      </div>
+    </div>
+    <div class="card p-3.5 flex items-center gap-3"><div class="avatar bg-emerald-100 text-emerald-600 text-xs"><i class="fas fa-building"></i></div><div class="flex-1"><p class="text-sm font-medium">株式会社イベントプロ</p><p class="text-xs text-slate-400">企業 | 審査済</p></div><span class="chip bg-emerald-50 text-emerald-600 text-[10px]">有効</span></div>
+    <div class="card p-3.5 flex items-center gap-3 opacity-50"><div class="avatar bg-slate-100 text-slate-400 text-xs"><i class="fas fa-user"></i></div><div class="flex-1"><p class="text-sm font-medium">鈴木 三郎</p><p class="text-xs text-slate-400">通報により停止</p></div><span class="chip bg-red-50 text-red-500 text-[10px]">停止中</span></div>
+  </div></div>
+</div>
+
+<!-- 管理者: 通報 -->
+<div class="screen" id="ad-reports">
+  <div class="bg-white pt-12 px-5 pb-3 border-b border-slate-100 flex items-center gap-3"><button onclick="go('ad-dash')"><i class="fas fa-arrow-left text-slate-600"></i></button><h1 class="text-lg font-bold text-slate-800">通報対応</h1></div>
+  <div class="screen-body"><div class="px-5 pt-3 space-y-3 fade">
+    <div class="card p-4 border-red-100 bg-red-50/30" id="ad-report1">
+      <div class="flex justify-between items-start mb-2"><span class="chip bg-red-500 text-white text-[10px] font-bold" id="ad-report1-status">未対応</span><span class="text-[10px] text-slate-400">2026/2/22</span></div>
+      <p class="text-sm font-semibold text-slate-800">不適切な求人内容の報告</p>
+      <p class="text-xs text-slate-500 mt-1">通報者: 佐藤花子 → 求人 #245</p>
+      <p class="text-xs text-slate-400 mt-0.5 italic">「報酬が実際と異なる可能性があります」</p>
+      <div class="flex gap-2 mt-3" id="ad-report1-btns">
+        <button class="chip bg-red-500 text-white cursor-pointer text-[10px]" onclick="alert('案件 #245 を停止しました'); var s=document.getElementById('ad-report1-status'); s.textContent='対応済み'; s.className='chip bg-emerald-500 text-white text-[10px] font-bold'; document.getElementById('ad-report1-btns').style.display='none'; document.getElementById('ad-report1').classList.remove('border-red-100','bg-red-50/30');">案件停止</button>
+        <button class="chip bg-amber-100 text-amber-700 cursor-pointer text-[10px]" onclick="alert('警告を送信しました'); var s=document.getElementById('ad-report1-status'); s.textContent='警告済み'; s.className='chip bg-amber-500 text-white text-[10px] font-bold'; document.getElementById('ad-report1-btns').style.display='none'; document.getElementById('ad-report1').classList.remove('border-red-100','bg-red-50/30');">警告</button>
+        <button class="chip bg-slate-100 text-slate-500 cursor-pointer text-[10px]" onclick="alert('通報を却下しました'); var s=document.getElementById('ad-report1-status'); s.textContent='却下済み'; s.className='chip bg-slate-400 text-white text-[10px] font-bold'; document.getElementById('ad-report1-btns').style.display='none'; document.getElementById('ad-report1').classList.remove('border-red-100','bg-red-50/30');">却下</button>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<!-- 管理者: 案件管理 -->
+<div class="screen" id="ad-jobs">
+  <div class="bg-white pt-12 px-5 pb-3 border-b border-slate-100 flex items-center gap-3"><button onclick="go('ad-dash')"><i class="fas fa-arrow-left text-slate-600"></i></button><h1 class="text-lg font-bold text-slate-800">案件管理</h1></div>
+  <div class="screen-body"><div class="px-5 pt-3 space-y-2 fade">
+    <div class="card p-3.5"><div class="flex justify-between"><div><p class="text-sm font-medium">#301 音楽フェス設営</p><p class="text-xs text-slate-400">株式会社イベントプロ</p></div><span class="chip bg-emerald-50 text-emerald-600 text-[10px]">公開中</span></div></div>
+    <div class="card p-3.5 border-red-100 bg-red-50/20" id="ad-job245">
+      <div class="flex justify-between items-start">
+        <div><p class="text-sm font-medium">#245 高額報酬案件</p><p class="text-xs text-slate-400">不明な企業</p></div>
+        <span class="chip bg-red-50 text-red-500 text-[10px]" id="ad-job245-status">通報あり</span>
+      </div>
+      <div class="flex gap-2 mt-2" id="ad-job245-btns">
+        <button class="chip bg-red-500 text-white cursor-pointer text-[10px]" onclick="alert('案件 #245 を停止しました'); var s=document.getElementById('ad-job245-status'); s.textContent='停止中'; s.className='chip bg-red-50 text-red-500 text-[10px]'; document.getElementById('ad-job245-btns').style.display='none'; document.getElementById('ad-job245').classList.add('opacity-50');">停止</button>
+        <button class="chip bg-slate-100 text-slate-500 cursor-pointer text-[10px]" onclick="alert('案件 #245 を差し戻しました'); var s=document.getElementById('ad-job245-status'); s.textContent='差し戻し'; s.className='chip bg-amber-50 text-amber-600 text-[10px]'; document.getElementById('ad-job245-btns').style.display='none'; document.getElementById('ad-job245').classList.remove('border-red-100','bg-red-50/20');">差し戻し</button>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<!-- 管理者: 監査ログ -->
+<div class="screen" id="ad-audit">
+  <div class="bg-white pt-12 px-5 pb-3 border-b border-slate-100 flex items-center gap-3"><button onclick="go('ad-dash')"><i class="fas fa-arrow-left text-slate-600"></i></button><h1 class="text-lg font-bold text-slate-800">監査ログ</h1></div>
+  <div class="screen-body"><div class="px-5 pt-3 space-y-2 fade">
+    <div class="card p-3 text-xs"><div class="flex justify-between mb-1"><span class="font-semibold text-slate-700">ユーザー停止</span><span class="text-slate-400">14:23</span></div><p class="text-slate-500">admin01 → user:suzuki_s を停止</p></div>
+    <div class="card p-3 text-xs"><div class="flex justify-between mb-1"><span class="font-semibold text-slate-700">企業承認</span><span class="text-slate-400">11:45</span></div><p class="text-slate-500">admin01 → company:event_pro を承認</p></div>
+    <div class="card p-3 text-xs"><div class="flex justify-between mb-1"><span class="font-semibold text-slate-700">案件停止</span><span class="text-slate-400">10:12</span></div><p class="text-slate-500">admin02 → job:#189 を停止（規約違反）</p></div>
+    <div class="card p-3 text-xs"><div class="flex justify-between mb-1"><span class="font-semibold text-slate-700">マスター更新</span><span class="text-slate-400">09:30</span></div><p class="text-slate-500">admin01 → 職種「ケータリング」追加</p></div>
+  </div></div>
+</div>
+
+<!-- 管理者: マスター管理 -->
+<div class="screen" id="ad-master">
+  <div class="bg-white pt-12 px-5 pb-3 border-b border-slate-100 flex items-center gap-3"><button onclick="go('ad-dash')"><i class="fas fa-arrow-left text-slate-600"></i></button><h1 class="text-lg font-bold text-slate-800">マスター管理</h1></div>
+  <div class="bg-white px-5 pb-3"><div class="flex gap-2"><button class="chip bg-slate-800 text-white">職種</button><button class="chip bg-slate-100 text-slate-500">エリア（47都道府県）</button></div></div>
+  <div class="screen-body"><div class="px-5 pt-3 fade">
+    <div class="flex justify-between items-center mb-3"><p class="text-xs text-slate-500">職種マスター（階層構造）</p><button class="chip bg-orange-500 text-white cursor-pointer text-[10px]" onclick="alert('新しい職種を追加')"><i class="fas fa-plus mr-1"></i>追加</button></div>
+    <div class="card p-3 mb-2">
+      <div class="flex items-center gap-2 mb-2"><i class="fas fa-folder text-orange-500 text-sm"></i><span class="text-sm font-semibold text-slate-800">企画・プロデュース</span><span class="chip bg-emerald-50 text-emerald-600 text-[9px] ml-auto">有効</span></div>
+      <div class="ml-5 space-y-1.5 border-l-2 border-slate-100 pl-3">
+        <div class="flex justify-between items-center"><span class="text-xs text-slate-600">プランナー</span><span class="chip bg-emerald-50 text-emerald-600 text-[9px]">有効</span></div>
+        <div class="flex justify-between items-center"><span class="text-xs text-slate-600">ディレクター</span><span class="chip bg-emerald-50 text-emerald-600 text-[9px]">有効</span></div>
+        <div class="flex justify-between items-center"><span class="text-xs text-slate-600">MC・コンパニオン</span><span class="chip bg-emerald-50 text-emerald-600 text-[9px]">有効</span></div>
+      </div>
+    </div>
+    <div class="card p-3 mb-2">
+      <div class="flex items-center gap-2 mb-2"><i class="fas fa-folder text-orange-500 text-sm"></i><span class="text-sm font-semibold text-slate-800">運営・設営撤去</span><span class="chip bg-emerald-50 text-emerald-600 text-[9px] ml-auto">有効</span></div>
+      <div class="ml-5 space-y-1.5 border-l-2 border-slate-100 pl-3">
+        <div class="flex justify-between items-center"><span class="text-xs text-slate-600">職人/大工</span><span class="chip bg-emerald-50 text-emerald-600 text-[9px]">有効</span></div>
+        <div class="flex justify-between items-center"><span class="text-xs text-slate-600">電気・照明</span><span class="chip bg-emerald-50 text-emerald-600 text-[9px]">有効</span></div>
+        <div class="flex justify-between items-center"><span class="text-xs text-slate-600">音響</span><span class="chip bg-slate-100 text-slate-400 text-[9px]">停止</span></div>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+</div><!-- end phone -->
+
+<script>
+const roleHome = { js:'js-home', co:'co-dash', ad:'ad-dash' };
+let role = 'js';
+
+function go(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById(id);
+  if (el) { el.classList.add('active'); el.scrollTop = 0; const body = el.querySelector('.screen-body, .chat-body'); if(body) body.scrollTop = 0; }
+}
+
+function switchRole(r) {
+  role = r;
+  document.querySelectorAll('.role-btn').forEach(b => { b.className = b.className.replace(/bg-orange-500 text-white shadow-lg shadow-orange-500\/30/g, '').replace(/bg-white\/10 text-white hover:bg-white\/20/g, ''); b.classList.add('bg-white/10','text-white','hover:bg-white/20'); });
+  const btn = document.getElementById('role-'+r);
+  btn.classList.remove('bg-white/10','hover:bg-white/20');
+  btn.classList.add('bg-orange-500','shadow-lg','shadow-orange-500/30');
+  go(roleHome[r]);
+}
+</script>
+</body>
+</html>
